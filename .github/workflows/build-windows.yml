@@ -1,0 +1,45 @@
+name: Compilar AutoVoxEx (Windows)
+
+# Compila el plugin en los servidores de GitHub, crea el instalador AutoVoxEx-Setup.exe
+# y lo publica en la seccion "Releases" del repositorio (descarga directa).
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar
+        run: cmake -S . -B build -A x64
+
+      - name: Compilar
+        run: cmake --build build --config Release --target AutoVoxEx_VST3
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Crear instalador
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\AutoVoxEx.iss'
+
+      - name: Guardar como archivo descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoVoxEx-Setup
+          path: dist/AutoVoxEx-Setup.exe
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: AutoVoxEx (compilacion ${{ github.run_number }})
+          body: Descarga AutoVoxEx-Setup.exe, ejecutalo y listo. Despues, en FL Studio - Options - Manage plugins - Find installed plugins.
+          files: dist/AutoVoxEx-Setup.exe
+          make_latest: true
