@@ -388,6 +388,45 @@ private:
     int root = 0, scaleIdx = 0;
 };
 
+#if AUTOVOXEX_DEMO
+//==============================================================================
+//  Cartel que tapa el plugin cuando termina la prueba
+class ExpiredOverlay : public juce::Component
+{
+public:
+    ExpiredOverlay()
+    {
+        buy.setButtonText (T ("COMPRAR LA VERSIÓN COMPLETA"));
+        buy.setToggleState (true, juce::dontSendNotification);          // aspecto magenta
+        buy.onClick = [] { juce::URL (AUTOVOXEX_BUY_URL).launchInDefaultBrowser(); };
+        addAndMakeVisible (buy);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (col::bgTop.withAlpha (0.95f));
+
+        g.setGradientFill (juce::ColourGradient (col::magenta, 0.0f, 200.0f, col::cyan, (float) getWidth(), 260.0f, false));
+        g.setFont (uiFont (54.0f, true));
+        g.drawText (T ("PRUEBA TERMINADA"), 0, 190, getWidth(), 70, juce::Justification::centred);
+
+        g.setColour (col::text);
+        g.setFont (uiFont (17.0f));
+        g.drawFittedText (T ("Los 3 días de prueba de AutoVoxEx han terminado.\n"
+                             "Compra la versión completa para seguir usándolo: tus proyectos se abrirán igual."),
+                          juce::Rectangle<int> (180, 275, getWidth() - 360, 70), juce::Justification::centred, 3);
+    }
+
+    void resized() override
+    {
+        buy.setBounds (getLocalBounds().withSizeKeepingCentre (340, 46).translated (0, 90));
+    }
+
+private:
+    juce::TextButton buy;
+};
+#endif
+
 } // namespace
 
 //==============================================================================
@@ -453,7 +492,18 @@ public:
         learnStatus.setText (T ("Reproduce la voz y pulsa para detectar la tonalidad"), juce::dontSendNotification);
         addAndMakeVisible (learnStatus);
 
+       #if AUTOVOXEX_DEMO
+        trialLabel.setJustificationType (juce::Justification::centred);
+        trialLabel.setFont (uiFont (11.5f, true));
+        trialLabel.setColour (juce::Label::textColourId, col::lime);
+        addAndMakeVisible (trialLabel);
+        addChildComponent (overlay);
+       #endif
+
         setSize (kDesignW, kDesignH);
+       #if AUTOVOXEX_DEMO
+        updateTrialUi();
+       #endif
         startTimerHz (30);
     }
 
@@ -513,6 +563,10 @@ public:
     void resized() override
     {
         presetBox.setBounds (456, 30, 210, 30);
+       #if AUTOVOXEX_DEMO
+        trialLabel.setBounds (436, 64, 250, 16);
+        overlay.setBounds (getLocalBounds());
+       #endif
 
         meterIn.setBounds  (688, 10, 26, 74);
         meterOut.setBounds (716, 10, 26, 74);
@@ -600,8 +654,34 @@ private:
         return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
     }
 
+   #if AUTOVOXEX_DEMO
+    void updateTrialUi()
+    {
+        auto& trial = avx::Trial::get();
+        const bool expired = trial.isExpired();
+
+        overlay.setVisible (expired);
+        if (expired)
+            overlay.toFront (false);
+
+        trialLabel.setText (expired ? T ("DEMO · prueba terminada")
+                                    : T ("DEMO · quedan ") + avx::Trial::formatRemaining (trial.getRemainingMs()),
+                            juce::dontSendNotification);
+    }
+   #endif
+
     void timerCallback() override
     {
+       #if AUTOVOXEX_DEMO
+        if (++trialTick % 30 == 0)
+            updateTrialUi();
+        if (trialTick >= 1800)                  // cada minuto: refresca el registro de la prueba
+        {
+            trialTick = 0;
+            avx::Trial::get().refresh (juce::Time::currentTimeMillis());
+        }
+       #endif
+
         pitchView.setScale ((int) *processor.apvts.getRawParameterValue (pid::key),
                             (int) *processor.apvts.getRawParameterValue (pid::scale));
 
@@ -634,6 +714,12 @@ private:
     juce::ComboBox keyBox, scaleBox, echoDivBox, presetBox;
     juce::TextButton learnButton;
     juce::Label learnStatus;
+
+   #if AUTOVOXEX_DEMO
+    juce::Label trialLabel;
+    ExpiredOverlay overlay;
+    int trialTick = 0;
+   #endif
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> keyAtt, scaleAtt, echoDivAtt;
 

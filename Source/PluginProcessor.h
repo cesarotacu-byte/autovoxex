@@ -4,6 +4,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include "Shared.h"
+#include "Trial.h"
 #include "DSP/Effects.h"
 #include "DSP/PitchCorrector.h"
 
@@ -24,7 +25,11 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
+   #if AUTOVOXEX_DEMO
+    const juce::String getName() const override { return "AutoVoxEx Demo"; }
+   #else
     const juce::String getName() const override { return "AutoVoxEx"; }
+   #endif
     bool acceptsMidi() const override  { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }

@@ -107,6 +107,10 @@ AutoVoxExProcessor::AutoVoxExProcessor()
     monoScratch.assign ((size_t) kChunk, 0.0f);
     revL.assign ((size_t) kChunk, 0.0f);
     revR.assign ((size_t) kChunk, 0.0f);
+
+   #if AUTOVOXEX_DEMO
+    avx::Trial::get();          // arranca (o recupera) la cuenta de los 3 dias
+   #endif
 }
 
 bool AutoVoxExProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -144,6 +148,17 @@ void AutoVoxExProcessor::prepareToPlay (double sr, int)
 void AutoVoxExProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+
+   #if AUTOVOXEX_DEMO
+    if (avx::Trial::get().isExpired())          // prueba terminada: silencio
+    {
+        buffer.clear();
+        inLevel.store (0.0f);
+        outLevel.store (0.0f);
+        gainReductionDb.store (0.0f);
+        return;
+    }
+   #endif
 
     const int numCh = juce::jmin (buffer.getNumChannels(), 2);
     const int total = buffer.getNumSamples();

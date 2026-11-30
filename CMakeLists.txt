@@ -26,6 +26,18 @@ set(AUTOVOXEX_JUCE_TAG "8.0.17-security" CACHE STRING "Version (tag) de JUCE que
 set(AUTOVOXEX_JUCE_PATH "" CACHE PATH "Carpeta local de JUCE (si se indica, no se descarga nada)")
 option(AUTOVOXEX_COPY_AFTER_BUILD "Copiar el VST3 a la carpeta de plugins del sistema al compilar" OFF)
 option(AUTOVOXEX_BUILD_TESTS "Compilar los tests del motor DSP (no necesitan JUCE)" OFF)
+option(AUTOVOXEX_DEMO "Compilar la version DEMO (prueba gratuita de 3 dias)" OFF)
+
+# >>> CAMBIA ESTE ENLACE por el de tu tienda: es el que sale en el boton "Comprar" al acabar la demo <<<
+set(AUTOVOXEX_BUY_URL "https://tu-tienda.example" CACHE STRING "Enlace de compra que se muestra al terminar la demo")
+
+if(AUTOVOXEX_DEMO)
+    set(AVX_PRODUCT_NAME "AutoVoxEx Demo")
+    set(AVX_PLUGIN_CODE  "Avxd")      # codigo distinto: demo y completo pueden convivir instalados
+else()
+    set(AVX_PRODUCT_NAME "AutoVoxEx")
+    set(AVX_PLUGIN_CODE  "Avx1")
+endif()
 
 # --- Tests DSP (sin JUCE) --------------------------------------------------
 if(AUTOVOXEX_BUILD_TESTS)
@@ -52,9 +64,9 @@ endif()
 # --- Plugin ----------------------------------------------------------------
 juce_add_plugin(AutoVoxEx
     COMPANY_NAME                AutoVoxEx
-    PRODUCT_NAME                "AutoVoxEx"
+    PRODUCT_NAME                "${AVX_PRODUCT_NAME}"
     PLUGIN_MANUFACTURER_CODE    Avxe
-    PLUGIN_CODE                 Avx1
+    PLUGIN_CODE                 ${AVX_PLUGIN_CODE}
     FORMATS                     VST3
     VST3_CATEGORIES             Fx
     IS_SYNTH                    FALSE
@@ -71,6 +83,7 @@ target_sources(AutoVoxEx PRIVATE
     Source/PluginEditor.cpp
     Source/PluginEditor.h
     Source/Shared.h
+    Source/Trial.h
     Source/DSP/Effects.h
     Source/DSP/PitchCorrector.h)
 
@@ -80,6 +93,11 @@ target_compile_definitions(AutoVoxEx PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
+
+target_compile_definitions(AutoVoxEx PRIVATE AUTOVOXEX_BUY_URL="${AUTOVOXEX_BUY_URL}")
+if(AUTOVOXEX_DEMO)
+    target_compile_definitions(AutoVoxEx PRIVATE AUTOVOXEX_DEMO=1)
+endif()
 
 if(MSVC)
     # Los textos de la interfaz llevan acentos: el codigo fuente es UTF-8

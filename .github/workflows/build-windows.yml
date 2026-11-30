@@ -1,7 +1,8 @@
 name: Compilar AutoVoxEx (Windows)
 
-# Compila el plugin en los servidores de GitHub, crea el instalador AutoVoxEx-Setup.exe
-# y lo publica en la seccion "Releases" del repositorio (descarga directa).
+# Compila DOS instaladores en los servidores de GitHub:
+#   - AutoVoxEx-Demo-Setup.exe : demo de 3 dias (se publica en "Releases")
+#   - AutoVoxEx-Setup.exe      : version completa (SOLO se guarda si el repositorio es PRIVADO)
 
 on:
   push:
@@ -13,11 +14,23 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: demo
+            cmake_flags: -DAUTOVOXEX_DEMO=ON
+            iss_flags: /DDEMO
+            installer: AutoVoxEx-Demo-Setup.exe
+          - variant: full
+            cmake_flags: ''
+            iss_flags: ''
+            installer: AutoVoxEx-Setup.exe
     steps:
       - uses: actions/checkout@v4
 
       - name: Configurar
-        run: cmake -S . -B build -A x64
+        run: cmake -S . -B build -A x64 ${{ matrix.cmake_flags }}
 
       - name: Compilar
         run: cmake --build build --config Release --target AutoVoxEx_VST3
@@ -27,19 +40,29 @@ jobs:
 
       - name: Crear instalador
         shell: cmd
-        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\AutoVoxEx.iss'
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ${{ matrix.iss_flags }} installer\AutoVoxEx.iss'
 
-      - name: Guardar como archivo descargable
+      # La version completa solo se guarda si el repo es privado (en uno publico la podria bajar cualquiera)
+      - name: Guardar instalador DEMO
+        if: ${{ matrix.variant == 'demo' }}
         uses: actions/upload-artifact@v4
         with:
-          name: AutoVoxEx-Setup
-          path: dist/AutoVoxEx-Setup.exe
+          name: AutoVoxEx-Demo-Setup
+          path: dist/${{ matrix.installer }}
 
-      - name: Publicar en Releases
+      - name: Guardar instalador COMPLETO (solo repo privado)
+        if: ${{ matrix.variant == 'full' && github.event.repository.private == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoVoxEx-Setup-COMPLETO
+          path: dist/${{ matrix.installer }}
+
+      - name: Publicar demo en Releases
+        if: ${{ matrix.variant == 'demo' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: AutoVoxEx (compilacion ${{ github.run_number }})
-          body: Descarga AutoVoxEx-Setup.exe, ejecutalo y listo. Despues, en FL Studio - Options - Manage plugins - Find installed plugins.
-          files: dist/AutoVoxEx-Setup.exe
+          name: AutoVoxEx Demo (compilacion ${{ github.run_number }})
+          body: Descarga AutoVoxEx-Demo-Setup.exe y ejecutalo. Prueba gratuita de 3 dias. Despues, en FL Studio - Options - Manage plugins - Find installed plugins.
+          files: dist/AutoVoxEx-Demo-Setup.exe
           make_latest: true
